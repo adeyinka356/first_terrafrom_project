@@ -13,18 +13,30 @@ provider "aws" {
 }
 
 # Create s3 bucket
-resource "aws_s3_bucket" "my_bucket" {
-  bucket = "my-tf-test-bucket"
+data "aws_caller_identity" "current" {}
 
+locals {
+  account_id    = data.aws_caller_identity.current.account_id
 }
 
-resource "aws_s3_bucket_public_access_block" "my_bucket_public_access_block" {
-  bucket = aws_s3_bucket.my_bucket.id
+resource "aws_s3_bucket" "terraform_state" {
+  # With account id, this S3 bucket names can be *globally* unique.
+  bucket = "${local.account_id}-terraform-states"
 
-  block_public_acls       = true
-  ignore_public_acls      = true
-  block_public_policy     = true
-  restrict_public_buckets = true
+  # Enable versioning so we can see the full revision history of our
+  # state files
+  versioning {
+    enabled = true
+  }
+
+  # Enable server-side encryption by default
+  server_side_encryption_configuration {
+    rule {
+      apply_server_side_encryption_by_default {
+        sse_algorithm = "AES256"
+      }
+    }
+  }
 }
 
 
